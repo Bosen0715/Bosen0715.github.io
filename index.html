@@ -393,7 +393,7 @@
     const now=Date.now();if(started&&!ended){timeLeft=Math.max(0,Math.ceil((deadline-now)/1000));timeEl.textContent=timeLeft;if(timeLeft===0){ended=true;aiming=false;message("终场！Bosen 命中 "+score+" 球。")}}
     if(ball.inFlight){const py=ball.y;ball.x+=ball.vx;ball.y+=ball.vy;ball.vy+=.19;ball.spin+=.18;
       if(!scored&&py<hoop.y&&ball.y>=hoop.y&&ball.vy>0&&ball.x>hoop.left+7&&ball.x<hoop.right-7){scored=true;score++;scoreEl.textContent=score;message("空心入网！漂亮，+1");resetAt=now+850}
-      if(!scored&&((ball.y-ball.r>450)||ball.x>825||ball.x< -25)){message("差一点！调整弧线，再来一球");resetAt=now+650}
+      if(!scored&&!resetAt&&((ball.y-ball.r>canvas.height+ball.r)||ball.x>canvas.width+ball.r||ball.x< -ball.r)){message("差一点！调整弧线，再来一球");resetAt=now+650}
       if(resetAt&&now>=resetAt)resetBall()
     }
   }
