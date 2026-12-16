@@ -307,243 +307,98 @@
 
 <script>
 (() => {
-  const canvas = document.getElementById("basketballCanvas");
-  const ctx = canvas.getContext("2d");
-  const scoreElement = document.getElementById("gameScore");
-  const shotsElement = document.getElementById("gameShots");
-  const timeElement = document.getElementById("gameTime");
-  const messageElement = document.getElementById("gameMessage");
-  const hoop = { x: 620, y: 190, left: 585, right: 655 };
-  const start = { x: 130, y: 380 };
-  const ball = { x: start.x, y: start.y, vx: 0, vy: 0, radius: 17, inFlight: false };
-  let score = 0;
-  let shots = 0;
-  let timeLeft = 45;
-  let deadline = 0;
-  let started = false;
-  let ended = false;
-  let aiming = false;
-  let pointerId = null;
-  let aimPoint = null;
-  let resetAt = 0;
-  let scoredThisShot = false;
-
-  function setMessage(message) {
-    messageElement.textContent = message;
+  const canvas=document.getElementById("basketballCanvas"),ctx=canvas.getContext("2d");
+  const scoreEl=document.getElementById("gameScore"),shotsEl=document.getElementById("gameShots"),timeEl=document.getElementById("gameTime"),msg=document.getElementById("gameMessage");
+  const hoop={x:620,y:190,left:585,right:655},start={x:205,y:340};
+  const ball={x:start.x,y:start.y,vx:0,vy:0,r:15,inFlight:false,spin:0};
+  let score=0,shots=0,timeLeft=45,deadline=0,started=false,ended=false,aiming=false,pointerId=null,aim=null,resetAt=0,scored=false,shotPower=0;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  function message(t){msg.textContent=t}
+  function resetBall(){ball.x=start.x;ball.y=start.y;ball.vx=ball.vy=0;ball.inFlight=false;resetAt=0;scored=false}
+  function restart(){score=shots=0;timeLeft=45;deadline=0;started=ended=aiming=false;pointerId=null;aim=null;shotPower=0;resetBall();scoreEl.textContent=0;shotsEl.textContent=0;timeEl.textContent=45;message("拖动篮球调整方向与力度，投出你的第一球！")}
+  function pos(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}}
+  canvas.addEventListener("pointerdown",e=>{if(ended||ball.inFlight||pointerId!==null)return;const p=pos(e);if(Math.hypot(p.x-ball.x,p.y-ball.y)>ball.r*2.8)return;e.preventDefault();aiming=true;pointerId=e.pointerId;aim=p;canvas.setPointerCapture(pointerId)});
+  canvas.addEventListener("pointermove",e=>{if(!aiming||e.pointerId!==pointerId)return;const p=pos(e),dx=p.x-start.x,dy=p.y-start.y,d=Math.hypot(dx,dy),k=d>125?125/d:1;aim={x:start.x+dx*k,y:start.y+dy*k};shotPower=clamp(d/125,0,1)});
+  canvas.addEventListener("pointerup",e=>{if(!aiming||e.pointerId!==pointerId)return;const px=start.x-aim.x,py=start.y-aim.y;aiming=false;pointerId=null;if(Math.hypot(px,py)<12){aim=null;return}ball.vx=px*.145;ball.vy=py*.145;ball.inFlight=true;shots++;shotsEl.textContent=shots;aim=null;if(!started){started=true;deadline=Date.now()+45000}message("出手！看好弧线……")});
+  canvas.addEventListener("pointercancel",()=>{aiming=false;pointerId=null;aim=null});
+  document.getElementById("restartGame").addEventListener("click",restart);
+  function path(points,fill,stroke=null,width=1){ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}}
+  function drawArena(t){
+    const sky=ctx.createLinearGradient(0,0,0,450);sky.addColorStop(0,"#101b2b");sky.addColorStop(.52,"#27394b");sky.addColorStop(.53,"#b47848");sky.addColorStop(1,"#211a18");ctx.fillStyle=sky;ctx.fillRect(0,0,800,450);
+    const glow=ctx.createRadialGradient(390,205,8,390,205,360);glow.addColorStop(0,"rgba(255,208,139,.18)");glow.addColorStop(1,"rgba(255,208,139,0)");ctx.fillStyle=glow;ctx.fillRect(0,0,800,450);
+    // arena lights and distant crowd
+    for(let i=0;i<20;i++){const x=i*43+8,y=226+Math.sin(i*2.2)*9;ctx.fillStyle=i%3?"rgba(199,215,234,.19)":"rgba(255,201,131,.4)";ctx.beginPath();ctx.arc(x,y,2+(i%3),0,Math.PI*2);ctx.fill()}
+    const wood=ctx.createLinearGradient(0,275,0,450);wood.addColorStop(0,"#76513a");wood.addColorStop(.55,"#c08a59");wood.addColorStop(1,"#593b2e");path([[0,284],[800,284],[800,450],[0,450]],wood);
+    // perspective lane, court edges and polished floor reflections
+    ctx.strokeStyle="rgba(255,235,205,.22)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,286);ctx.lineTo(0,450);ctx.moveTo(800,286);ctx.lineTo(800,450);ctx.moveTo(0,355);ctx.lineTo(800,355);ctx.stroke();
+    path([[500,284],[720,284],[800,450],[420,450]],"rgba(255,255,255,.055)","rgba(255,238,217,.34)",2);
+    ctx.beginPath();ctx.ellipse(555,414,123,37,0,Math.PI,Math.PI*2);ctx.strokeStyle="rgba(255,239,219,.42)";ctx.lineWidth=2;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,432);ctx.lineTo(800,432);ctx.strokeStyle="rgba(255,238,218,.55)";ctx.stroke();
+    for(let i=0;i<8;i++){const x=(i*121+(t*.018)%121)-60;ctx.fillStyle="rgba(255,198,124,.045)";ctx.fillRect(x,286,4,162)}
   }
-
-  function resetBall() {
-    ball.x = start.x;
-    ball.y = start.y;
-    ball.vx = 0;
-    ball.vy = 0;
-    ball.inFlight = false;
-    resetAt = 0;
-    scoredThisShot = false;
+  function drawHoop(){
+    // backboard depth, acrylic reflections and metal support
+    ctx.save();ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=12;ctx.fillStyle="rgba(221,237,246,.16)";ctx.fillRect(681,123,8,106);ctx.shadowBlur=0;ctx.strokeStyle="rgba(229,241,248,.85)";ctx.lineWidth=3;ctx.strokeRect(670,118,9,112);ctx.fillStyle="rgba(199,226,240,.24)";ctx.fillRect(671,119,6,109);
+    ctx.strokeStyle="#d8e4eb";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(678,180);ctx.lineTo(696,180);ctx.stroke();
+    // rim ellipse gives a visible near/far edge
+    ctx.strokeStyle="#f6a45f";ctx.lineWidth=6;ctx.beginPath();ctx.ellipse(hoop.x,hoop.y,34,8,0,Math.PI,Math.PI*2);ctx.stroke();ctx.strokeStyle="#ffca8c";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(hoop.x,hoop.y,34,8,0,0,Math.PI);ctx.stroke();
+    ctx.strokeStyle="rgba(245,239,231,.8)";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(hoop.x-27,hoop.y+3);ctx.lineTo(hoop.x-18,hoop.y+40);ctx.lineTo(hoop.x+18,hoop.y+40);ctx.lineTo(hoop.x+27,hoop.y+3);ctx.moveTo(hoop.x-19,hoop.y+20);ctx.lineTo(hoop.x+19,hoop.y+20);ctx.moveTo(hoop.x-12,hoop.y+3);ctx.lineTo(hoop.x-8,hoop.y+40);ctx.moveTo(hoop.x+12,hoop.y+3);ctx.lineTo(hoop.x+8,hoop.y+40);ctx.stroke();ctx.restore()
   }
-
-  function restart() {
-    score = 0;
-    shots = 0;
-    timeLeft = 45;
-    deadline = 0;
-    started = false;
-    ended = false;
-    aiming = false;
-    pointerId = null;
-    aimPoint = null;
-    resetBall();
-    scoreElement.textContent = score;
-    shotsElement.textContent = shots;
-    timeElement.textContent = timeLeft;
-    setMessage("拖动篮球，开始你的第一投！");
+  function drawPlayer(t){
+    // A dimensional illustrated athlete in a Bosen home jersey
+    const jump=ball.inFlight?Math.max(0,Math.sin(Math.min(1,(Date.now()-t)/900)*Math.PI))*10:Math.sin(t*.003)*1.4;
+    const y=421-jump, x=140;
+    ctx.save();ctx.translate(x,y);
+    // floor contact shadow
+    ctx.fillStyle="rgba(16,12,10,.42)";ctx.beginPath();ctx.ellipse(0,1,56,10,0,0,Math.PI*2);ctx.fill();
+    // legs + sneakers
+    const skin=ctx.createLinearGradient(-25,-115,20,-55);skin.addColorStop(0,"#f1bd94");skin.addColorStop(1,"#a85f43");
+    ctx.fillStyle="#202936";ctx.beginPath();ctx.moveTo(-28,-115);ctx.lineTo(-3,-110);ctx.lineTo(-9,-48);ctx.lineTo(-23,-20);ctx.lineTo(-39,-22);ctx.lineTo(-34,-63);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(2,-111);ctx.lineTo(30,-116);ctx.lineTo(36,-59);ctx.lineTo(27,-23);ctx.lineTo(10,-22);ctx.lineTo(11,-60);ctx.closePath();ctx.fill();
+    ctx.fillStyle=skin;ctx.beginPath();ctx.roundRect(-29,-31,16,15,6);ctx.roundRect(15,-31,16,15,6);ctx.fill();
+    const shoe=ctx.createLinearGradient(-38,-20,35,-4);shoe.addColorStop(0,"#f5f4ee");shoe.addColorStop(.5,"#c7f36b");shoe.addColorStop(1,"#617c37");ctx.fillStyle=shoe;ctx.beginPath();ctx.roundRect(-48,-20,34,13,6);ctx.roundRect(8,-20,38,13,6);ctx.fill();ctx.strokeStyle="rgba(255,255,255,.65)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-44,-8);ctx.lineTo(-12,-8);ctx.moveTo(9,-8);ctx.lineTo(44,-8);ctx.stroke();
+    // torso jersey
+    const jersey=ctx.createLinearGradient(-35,-194,35,-110);jersey.addColorStop(0,"#c7f36b");jersey.addColorStop(.48,"#8da94a");jersey.addColorStop(1,"#4c6631");
+    ctx.fillStyle=jersey;ctx.beginPath();ctx.moveTo(-27,-190);ctx.lineTo(-46,-178);ctx.lineTo(-36,-151);ctx.lineTo(-29,-151);ctx.lineTo(-33,-112);ctx.quadraticCurveTo(0,-101,33,-112);ctx.lineTo(29,-151);ctx.lineTo(37,-151);ctx.lineTo(47,-178);ctx.lineTo(27,-190);ctx.lineTo(14,-195);ctx.lineTo(-15,-195);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="rgba(247,255,221,.65)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-12,-191);ctx.lineTo(-8,-181);ctx.lineTo(0,-176);ctx.lineTo(8,-181);ctx.lineTo(12,-191);ctx.stroke();
+    // jersey side shadows and lettering
+    ctx.fillStyle="rgba(20,32,16,.22)";ctx.beginPath();ctx.moveTo(20,-186);ctx.lineTo(34,-179);ctx.lineTo(28,-118);ctx.lineTo(16,-114);ctx.closePath();ctx.fill();
+    ctx.textAlign="center";ctx.fillStyle="#172016";ctx.font="800 12px Arial,sans-serif";ctx.fillText("BOSEN",0,-157);ctx.font="900 27px Arial,sans-serif";ctx.fillStyle="#f5f7ed";ctx.fillText("07",0,-126);
+    // shooting arm raised toward the ball, with elbow and forearm highlights
+    ctx.strokeStyle="#a95e42";ctx.lineWidth=17;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(30,-177);ctx.quadraticCurveTo(51,-189,60,-211);ctx.lineTo(67,-234);ctx.stroke();
+    ctx.strokeStyle="#f1bd94";ctx.lineWidth=12;ctx.beginPath();ctx.moveTo(33,-178);ctx.quadraticCurveTo(54,-190,62,-213);ctx.lineTo(69,-234);ctx.stroke();
+    ctx.fillStyle="#edbb92";ctx.beginPath();ctx.ellipse(70,-239,8,12,-.25,0,Math.PI*2);ctx.fill();
+    // other arm relaxed
+    ctx.strokeStyle="#a76147";ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(-31,-177);ctx.quadraticCurveTo(-49,-147,-43,-125);ctx.stroke();ctx.strokeStyle="#edbb92";ctx.lineWidth=10;ctx.beginPath();ctx.moveTo(-30,-177);ctx.quadraticCurveTo(-45,-149,-41,-128);ctx.stroke();
+    // neck, head, hair, face profile
+    ctx.fillStyle="#9f5840";ctx.fillRect(-9,-207,18,20);ctx.fillStyle=skin;ctx.beginPath();ctx.ellipse(0,-224,22,27,-.06,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#171717";ctx.beginPath();ctx.moveTo(-22,-225);ctx.quadraticCurveTo(-22,-257,4,-253);ctx.quadraticCurveTo(25,-250,21,-230);ctx.lineTo(14,-238);ctx.quadraticCurveTo(-3,-229,-20,-236);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#463127";ctx.beginPath();ctx.arc(13,-223,2,0,Math.PI*2);ctx.fill();ctx.strokeStyle="rgba(70,38,28,.6)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(12,-213);ctx.quadraticCurveTo(19,-210,21,-214);ctx.stroke();
+    ctx.restore()
   }
-
-  function pointerPosition(event) {
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: (event.clientX - rect.left) * canvas.width / rect.width,
-      y: (event.clientY - rect.top) * canvas.height / rect.height
-    };
+  function drawBall(x,y,r,spin=0){
+    const shadowY=421,scale=clamp(1-(y-200)/1200,.58,1.08);
+    ctx.fillStyle="rgba(10,9,8,"+(clamp(.24-(y-200)/1300,.08,.24))+")";ctx.beginPath();ctx.ellipse(x+12,shadowY,r*scale*1.45,r*.28,0,0,Math.PI*2);ctx.fill();
+    const g=ctx.createRadialGradient(x-r*.38,y-r*.44,r*.08,x,y,r);g.addColorStop(0,"#ffd29a");g.addColorStop(.42,"#ed8738");g.addColorStop(1,"#9e3c1c");ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    ctx.save();ctx.beginPath();ctx.arc(x,y,r-1,0,Math.PI*2);ctx.clip();ctx.translate(x,y);ctx.rotate(spin);
+    ctx.strokeStyle="rgba(75,35,20,.9)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-r,-r*.22);ctx.quadraticCurveTo(0,r*.18,r,r*.22);ctx.moveTo(-r,r*.25);ctx.quadraticCurveTo(0,-r*.15,r,-r*.25);ctx.moveTo(-r*.15,-r);ctx.quadraticCurveTo(r*.28,0,-r*.15,r);ctx.moveTo(r*.28,-r);ctx.quadraticCurveTo(-r*.2,0,r*.28,r);ctx.stroke();ctx.restore()
   }
-
-  canvas.addEventListener("pointerdown", (event) => {
-    if (ended || ball.inFlight || pointerId !== null) return;
-    const point = pointerPosition(event);
-    if (Math.hypot(point.x - ball.x, point.y - ball.y) > ball.radius * 2.5) return;
-    event.preventDefault();
-    aiming = true;
-    pointerId = event.pointerId;
-    aimPoint = point;
-    canvas.setPointerCapture(pointerId);
-  });
-
-  canvas.addEventListener("pointermove", (event) => {
-    if (!aiming || event.pointerId !== pointerId) return;
-    const point = pointerPosition(event);
-    const dx = point.x - start.x;
-    const dy = point.y - start.y;
-    const distance = Math.hypot(dx, dy);
-    const scale = distance > 115 ? 115 / distance : 1;
-    aimPoint = { x: start.x + dx * scale, y: start.y + dy * scale };
-  });
-
-  canvas.addEventListener("pointerup", (event) => {
-    if (!aiming || event.pointerId !== pointerId) return;
-    const pullX = start.x - aimPoint.x;
-    const pullY = start.y - aimPoint.y;
-    aiming = false;
-    pointerId = null;
-    if (Math.hypot(pullX, pullY) < 12) {
-      aimPoint = null;
-      return;
-    }
-    ball.vx = pullX * 0.16;
-    ball.vy = pullY * 0.16;
-    ball.inFlight = true;
-    aimPoint = null;
-    shots += 1;
-    shotsElement.textContent = shots;
-    if (!started) {
-      started = true;
-      deadline = Date.now() + 45000;
-    }
-    setMessage("出手了！");
-  });
-
-  canvas.addEventListener("pointercancel", () => {
-    aiming = false;
-    pointerId = null;
-    aimPoint = null;
-  });
-  document.getElementById("restartGame").addEventListener("click", restart);
-
-  function drawCourt() {
-    const court = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    court.addColorStop(0, "#26364a");
-    court.addColorStop(1, "#17212d");
-    ctx.fillStyle = court;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = "rgba(255,255,255,.13)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, 421);
-    ctx.lineTo(800, 421);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(130, 421, 200, -Math.PI / 2, 0);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(130, 421);
-    ctx.lineTo(130, 450);
-    ctx.stroke();
-    ctx.fillStyle = "#dce6f2";
-    ctx.fillRect(683, 135, 9, 112);
-    ctx.fillStyle = "#f4f6fa";
-    ctx.fillRect(692, 151, 5, 68);
-    ctx.strokeStyle = "#ffad59";
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.ellipse(hoop.x, hoop.y, 36, 8, 0, 0, Math.PI);
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(255,173,89,.75)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(hoop.x - 26, hoop.y + 5);
-    ctx.lineTo(hoop.x - 17, hoop.y + 42);
-    ctx.lineTo(hoop.x + 17, hoop.y + 42);
-    ctx.lineTo(hoop.x + 26, hoop.y + 5);
-    ctx.stroke();
+  function draw(t){
+    drawArena(t);drawHoop();drawPlayer(t);
+    if(aiming&&aim){const dx=start.x-aim.x,dy=start.y-aim.y;ctx.save();ctx.setLineDash([4,9]);ctx.strokeStyle="rgba(226,247,185,.72)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.quadraticCurveTo(start.x+dx*1.65,start.y+dy*2.4,hoop.x,hoop.y+12);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#c7f36b";ctx.font="700 12px sans-serif";ctx.fillText("力度 "+Math.round(shotPower*100)+"%",start.x-26,start.y+36);ctx.restore()}
+    drawBall(ball.x,ball.y,ball.r,ball.spin);
+    if(ended){ctx.fillStyle="rgba(5,8,12,.72)";ctx.fillRect(0,0,800,450);ctx.textAlign="center";ctx.fillStyle="#c7f36b";ctx.font="900 40px sans-serif";ctx.fillText("BUZZER BEATER",400,195);ctx.fillStyle="#fff";ctx.font="700 25px sans-serif";ctx.fillText("终场得分  "+score,400,238);ctx.font="14px sans-serif";ctx.fillText("点击「重新开始」再挑战一次",400,270)}
   }
-
-  function drawBall(x, y) {
-    const gradient = ctx.createRadialGradient(x - 6, y - 7, 2, x, y, ball.radius);
-    gradient.addColorStop(0, "#ffbd69");
-    gradient.addColorStop(1, "#e65b1f");
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.arc(x, y, ball.radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#71331d";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x, y, ball.radius * .68, -Math.PI / 2, Math.PI / 2);
-    ctx.moveTo(x, y - ball.radius);
-    ctx.lineTo(x, y + ball.radius);
-    ctx.moveTo(x - ball.radius * .8, y - ball.radius * .4);
-    ctx.quadraticCurveTo(x, y, x + ball.radius * .8, y + ball.radius * .4);
-    ctx.moveTo(x - ball.radius * .8, y + ball.radius * .4);
-    ctx.quadraticCurveTo(x, y, x + ball.radius * .8, y - ball.radius * .4);
-    ctx.stroke();
-  }
-
-  function update() {
-    const now = Date.now();
-    if (started && !ended) {
-      timeLeft = Math.max(0, Math.ceil((deadline - now) / 1000));
-      timeElement.textContent = timeLeft;
-      if (timeLeft === 0) {
-        ended = true;
-        aiming = false;
-        setMessage(`时间到！你投进了 ${score} 球。`);
-      }
-    }
-
-    if (ball.inFlight) {
-      const previousY = ball.y;
-      ball.x += ball.vx;
-      ball.y += ball.vy;
-      ball.vy += 0.23;
-      if (!scoredThisShot && previousY < hoop.y && ball.y >= hoop.y && ball.vy > 0) {
-        if (ball.x >= hoop.left + ball.radius * .65 && ball.x <= hoop.right - ball.radius * .65) {
-          scoredThisShot = true;
-          score += 1;
-          scoreElement.textContent = score;
-          setMessage("漂亮！命中 +1");
-          resetAt = now + 800;
-        }
-      }
-      if (!scoredThisShot && (ball.y - ball.radius > canvas.height || ball.x > canvas.width + ball.radius)) {
-        setMessage("没进，再试一次！");
-        resetAt = now + 650;
-      }
-      if (resetAt && now >= resetAt) resetBall();
+  function update(){
+    const now=Date.now();if(started&&!ended){timeLeft=Math.max(0,Math.ceil((deadline-now)/1000));timeEl.textContent=timeLeft;if(timeLeft===0){ended=true;aiming=false;message("终场！Bosen 命中 "+score+" 球。")}}
+    if(ball.inFlight){const py=ball.y;ball.x+=ball.vx;ball.y+=ball.vy;ball.vy+=.19;ball.spin+=.18;
+      if(!scored&&py<hoop.y&&ball.y>=hoop.y&&ball.vy>0&&ball.x>hoop.left+7&&ball.x<hoop.right-7){scored=true;score++;scoreEl.textContent=score;message("空心入网！漂亮，+1");resetAt=now+850}
+      if(!scored&&((ball.y-ball.r>450)||ball.x>825||ball.x< -25)){message("差一点！调整弧线，再来一球");resetAt=now+650}
+      if(resetAt&&now>=resetAt)resetBall()
     }
   }
-
-  function draw() {
-    drawCourt();
-    if (aiming && aimPoint) {
-      ctx.setLineDash([7, 8]);
-      ctx.strokeStyle = "rgba(255,255,255,.55)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(start.x, start.y);
-      ctx.lineTo(aimPoint.x, aimPoint.y);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    drawBall(ball.x, ball.y);
-    if (ended) {
-      ctx.fillStyle = "rgba(8,12,18,.62)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#fff";
-      ctx.textAlign = "center";
-      ctx.font = "700 36px sans-serif";
-      ctx.fillText("时间到！", canvas.width / 2, canvas.height / 2);
-      ctx.font = "20px sans-serif";
-      ctx.fillText(`得分：${score}`, canvas.width / 2, canvas.height / 2 + 38);
-    }
-  }
-
-  function frame() {
-    update();
-    draw();
-    requestAnimationFrame(frame);
-  }
-
-  restart();
-  requestAnimationFrame(frame);
+  function frame(t){update();draw(t);requestAnimationFrame(frame)}
+  restart();requestAnimationFrame(frame)
 })();
 </script>
 
