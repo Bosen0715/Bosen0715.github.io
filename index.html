@@ -134,6 +134,10 @@
   }
 
   /* Contact */
+  .brand-film-card { overflow:hidden; border-radius:26px; border:1px solid rgba(255,255,255,.1); background:linear-gradient(145deg,rgba(24,30,39,.88),rgba(13,17,23,.88)); box-shadow:0 30px 90px rgba(0,0,0,.32); }
+  .brand-film-card video { display:block; width:100%; aspect-ratio:16/9; background:#05070a; }
+  .brand-film-caption { padding:20px 24px 24px; color:#c8cdd2; }
+  .brand-film-caption strong { display:block; margin-bottom:6px; color:var(--text); font-size:1.05rem; }
   .contact { text-align:center; }
   .contact p { color:var(--muted); margin-bottom:24px; }
   .contact .email {
@@ -217,7 +221,7 @@
   .site-brand { font-weight:800; letter-spacing:.12em; font-size:.85rem; }.site-brand span { color:var(--accent); }
   .site-links { display:flex; gap:clamp(12px,3vw,32px); color:#c7cbd0; font-size:.84rem; }.site-links a:hover { color:var(--accent); }
   section { max-width:1120px; padding:100px 28px; }
-  #about {order:1} #gallery {order:2} .game-section {order:3} #contact {order:4}
+  #about {order:1} #brand-film {order:2} #gallery {order:3} .game-section {order:4} #contact {order:5}
   .sec-title { font-size:clamp(1.6rem,4vw,2.4rem); letter-spacing:-.04em; }
   .sec-title::before { width:28px; height:3px; background:var(--accent); }
   .sec-sub,.game-intro { color:#aab1b8; }
@@ -271,16 +275,29 @@
 <section id="about">
   <h2 class="sec-title">关于我</h2>
   <div class="about-card">
-    <p>你好，我是 Bosen，一名 18 岁的沈阳小伙。2008 年出生，属鼠，身高 183cm。高中毕业于沈阳市第三十一中学，如今来到北京，是中国传媒大学 26 级广告学专业、品牌方向的一名学生。</p>
+    <p>你好，我是 Bosen，爱程优选车品主理人，也是一名关注品牌创意与表达的广告学学生。我希望把对车品的理解、审美与认真挑选，融入爱程优选的品牌经营中。</p>
     <p>运动是我生活里的重要部分——篮球和健身让我保持状态，也教会我坚持和专注。当然，我也很在乎吃什么，美食是我探索一座城市最好的方式。</p>
     <p>学广告、做品牌，让我对创意和表达多了几分敏感。很高兴在这里认识你，希望我们都能在各自的节奏里，闪闪发光。</p>
     <div class="facts">
+      <span class="fact">🚘 爱程优选车品主理人</span>
       <span class="fact">🎓 中传 · 广告品牌</span>
       <span class="fact">🏀 篮球</span>
       <span class="fact">💪 健身</span>
       <span class="fact">🍜 美食</span>
       <span class="fact">📍 沈阳 → 北京</span>
     </div>
+  </div>
+</section>
+
+<section id="brand-film">
+  <h2 class="sec-title">爱程优选车品 · 品牌宣传片</h2>
+  <p class="sec-sub">记录品牌理念，也分享我正在认真做的事</p>
+  <div class="brand-film-card">
+    <video controls playsinline preload="metadata" aria-label="爱程优选车品品牌宣传片">
+      <source src="assets/aicheng-brand-film.mp4" type="video/mp4">
+      您的浏览器暂不支持播放视频。
+    </video>
+    <div class="brand-film-caption"><strong>爱程优选车品</strong>我是爱程优选车品主理人，很高兴通过这支短片向你介绍我们的品牌。</div>
   </div>
 </section>
 
@@ -407,7 +424,7 @@
  const hero=document.querySelector('.hero');
  if(hero){
    const nav=document.createElement('nav'); nav.className='site-nav'; nav.setAttribute('aria-label','主导航');
-   nav.innerHTML='<a class="site-brand" href="#top">BOSEN<span> ✳</span></a><div class="site-links"><a href="#about">关于</a><a href="#gallery">生活</a><a href="#game">投篮</a><a href="#contact">联系</a></div>';
+   nav.innerHTML='<a class="site-brand" href="#top">BOSEN<span> ✳</span></a><div class="site-links"><a href="#about">关于</a><a href="#brand-film">品牌片</a><a href="#gallery">生活</a><a href="#game">投篮</a><a href="#contact">联系</a></div>';
    hero.id='top'; document.body.prepend(nav);
    const avatar=hero.querySelector('.avatar');
    hero.addEventListener('pointermove',e=>{if(!avatar||e.pointerType==='touch')return;const r=hero.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;avatar.style.setProperty('--ry',(x*16)+'deg');avatar.style.setProperty('--rx',(-y*13)+'deg')});
